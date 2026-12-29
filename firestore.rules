@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function staff() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    // only the admin adds people, from the Firebase console
+    match /users/{uid} { allow read: if request.auth != null && request.auth.uid == uid; }
+    match /units/{id} { allow read, write: if staff(); }
+    match /rounds/{round}/{part}/{id} { allow read, write: if staff(); }
+  }
+}
