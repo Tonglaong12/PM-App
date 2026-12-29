@@ -1,13 +1,8 @@
 rules_version = '2';
+// No sign-in: anyone who knows the project can read, change and delete this data.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function staff() {
-      return request.auth != null
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
-    }
-    // only the admin adds people, from the Firebase console
-    match /users/{uid} { allow read: if request.auth != null && request.auth.uid == uid; }
-    match /units/{id} { allow read, write: if staff(); }
-    match /rounds/{round}/{part}/{id} { allow read, write: if staff(); }
+    match /units/{id} { allow read, write: if true; }
+    match /rounds/{round}/{part}/{id} { allow read, write: if part in ['photos', 'steps']; }
   }
 }

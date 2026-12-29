@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th" data-theme="light">
+<html lang="th" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="light">
@@ -603,6 +603,7 @@ function startApp(m){var u=m==="demo"?{name:"",key:"demo"}:readMe();if(!u){hmsg(
  hmsg("");me=u;loginMode=m;go("sitePg");}
 function showHome(){hmsg("");$("hPm").textContent=pmType;refreshHome();$("pick").classList.add("hide");$("home").classList.remove("hide");}
 function showPick(){armFresh="";$("kMsg").textContent="";go("pick");}
+$("hCode").placeholder="รหัสพนักงาน";
 $("hUser").onclick=function(){startApp("user")};$("hDemo").onclick=function(){startApp("demo")};
 $("hResume").onclick=function(){var u=sessionOwner==="demo"?{name:"",key:"demo"}:readMe();if(!u||u.key!==sessionOwner)return;me=u;var d0=dirty;setMode(mode);dirty=d0;$("home").classList.add("hide");window.scrollTo(0,0);};
 $("homeTop").onclick=showPick;$("hBack").onclick=showPick;
@@ -627,30 +628,32 @@ Array.prototype.forEach.call(document.querySelectorAll("[data-ph]"),function(el)
 var units=[],vctx=null,renameId=null,sigs={},db=null;
 function base(){return siteName+"|"+phase+"|"+interval;}
 function unitKey(){return "vunits:"+siteName+"|"+phase;}
-function loadUnits(){try{units=JSON.parse(localStorage.getItem(unitKey()))||null;}catch(e){units=null;}
- if(!units){units=[];for(var k=1;k<=10;k++)units.push({id:k,name:"VESDA-"+(k<10?"0":"")+k});}}
-function saveUnits(){if(loginMode!=="demo")try{localStorage.setItem(unitKey(),JSON.stringify(units));}catch(e){}}
-function idb(){return db||(db=new Promise(function(ok,no){var r=indexedDB.open("pm_vesda",1);r.onupgradeneeded=function(){r.result.createObjectStore("s");};r.onsuccess=function(){ok(r.result);};r.onerror=function(){db=null;no(r.error);};}));}
-function readSteps(prefix){return idb().then(function(d){return new Promise(function(ok,no){var out=[],r=d.transaction("s").objectStore("s").openCursor(IDBKeyRange.bound(prefix,prefix+"\uffff"));
- r.onsuccess=function(){var c=r.result;if(c){out.push({k:c.key.slice(prefix.length),v:c.value});c.continue();}else ok(out);};r.onerror=function(){no(r.error);};});});}
-function showUnits(){loadUnits();renameId=null;$("unitName").value="";$("nMsg").textContent="";$("nNext").textContent="＋ เพิ่มเครื่อง";
- $("uInfo").textContent=siteName+" · "+phase+" · "+interval;go("namePg");drawUnits({});
- if(loginMode!=="demo")readSteps(base()+"|").then(function(rows){var c={};rows.forEach(function(r){if(r.v.imgs.length){var id=r.k.split("|")[0];c[id]=(c[id]||0)+1;}});drawUnits(c);}).catch(function(){$("nMsg").textContent="อ่านข้อมูลที่บันทึกไว้ไม่ได้";});}
+function defUnits(map){var m={},k;for(k=1;k<=10;k++)m[k]="VESDA-"+(k<10?"0":"")+k;for(k in map)m[k]=map[k];
+ return Object.keys(m).map(Number).sort(function(a,b){return a-b;}).map(function(id){return {id:id,name:m[id]};});}
+function fb(){return window.FB?Promise.resolve(window.FB):Promise.reject(new Error("เชื่อมต่อ Firebase ไม่ได้ ตรวจอินเทอร์เน็ต"));}
+function readSteps(prefix){var a=prefix.split("|");return fb().then(function(F){return F.read(a.slice(0,3).join("|"),a[3]||"");});}
+function showUnits(){var demo=loginMode==="demo";renameId=null;$("unitName").value="";$("nMsg").textContent="";$("nNext").textContent="＋ เพิ่มเครื่อง";
+ $("uInfo").textContent=siteName+" · "+phase+" · "+interval;go("namePg");units=defUnits({});drawUnits({});if(demo)return;
+ fb().then(function(F){return F.getUnits(siteName+"|"+phase);}).then(function(map){units=defUnits(map);drawUnits({});return readSteps(base()+"|");})
+ .then(function(rows){var c={};rows.forEach(function(r){if(r.v.imgs.length){var id=r.k.split("|")[0];c[id]=(c[id]||0)+1;}});drawUnits(c);})
+ .catch(function(e){$("nMsg").textContent="อ่านข้อมูลไม่ได้: "+(e.code||e.message);});}
 function drawUnits(c){var n=vesdaShots().length;$("uList").innerHTML=units.map(function(u){var k=c[u.id]||0;
  return '<div style="display:flex;gap:8px;margin-top:8px"><button class="sm" data-u="'+u.id+'" style="flex:1;text-align:left;padding:14px;font-size:18px">'+(k>=n?"✅":k?"🟡":"⚪")+" "+esc(u.name)+' <span style="float:right">'+k+"/"+n+'</span></button><button class="sm" data-ed="'+u.id+'" title="แก้ชื่อ">✎</button></div>';}).join("");}
 function findUnit(id){return units.filter(function(u){return u.id===id;})[0];}
-function openUnit(u){var demo=loginMode==="demo",pre=base()+"|"+u.id+"|";
- (demo?Promise.resolve([]):readSteps(pre)).then(function(rows){startReport(u.name);
-  rows.forEach(function(r){shots.forEach(function(s){if(s.t===r.k){s.imgs=r.v.imgs;s.note=r.v.note;if(s.pipe!==undefined)s.pipe=r.v.pipe||"";}});});
-  sigs={};shots.forEach(function(s){sigs[s.t]=sig(s);});
-  vctx={id:u.id,pre:pre,demo:demo};document.body.classList.add("vu");$("vInfo").textContent=siteName+" · "+phase+" · "+interval+" · "+u.name;render();dirty=false;
- }).catch(function(){$("nMsg").textContent="เปิดข้อมูลเครื่องไม่ได้ ลองใหม่อีกครั้ง";});}
+function openUnit(u){var demo=loginMode==="demo",round=base(),pre=round+"|"+u.id+"|";
+ (demo?Promise.resolve([]):readSteps(pre)).then(function(rows){startReport(u.name);var ids={};
+  rows.forEach(function(r){shots.forEach(function(s){if(s.t===r.k){s.imgs=r.v.imgs.slice();s.note=r.v.note;if(s.pipe!==undefined)s.pipe=r.v.pipe;ids[s.t]=r.v.ids;}});});
+  sigs={};shots.forEach(function(s){sigs[s.t]=sig(s);if(!ids[s.t])ids[s.t]={};});
+  vctx={id:u.id,round:round,demo:demo,ids:ids};document.body.classList.add("vu");$("vInfo").textContent=siteName+" · "+phase+" · "+interval+" · "+u.name;$("vSave").textContent="";render();dirty=false;
+ }).catch(function(e){$("nMsg").textContent="เปิดข้อมูลเครื่องไม่ได้: "+(e.code||e.message);});}
 function sig(s){return JSON.stringify([s.imgs,s.note,s.pipe||""]);}
-function autoSave(){if(!vctx||vctx.demo)return;var pre=vctx.pre;
- shots.forEach(function(s){var g=sig(s);if(sigs[s.t]===g)return;sigs[s.t]=g;
-  idb().then(function(d){var x=d.transaction("s","readwrite");x.objectStore("s").put({imgs:s.imgs.slice(),note:s.note,pipe:s.pipe||"",by:me&&me.name||"",at:Date.now()},pre+s.t);
-   x.oncomplete=function(){dirty=false;$("vSave").textContent="✔ บันทึกแล้ว";};x.onerror=x.onabort=fail;}).catch(fail);
-  function fail(){delete sigs[s.t];$("vSave").textContent="⚠ บันทึกไม่สำเร็จ";}});}
+var pending=0;
+function track(pr){pending++;$("vSave").textContent="⏳ กำลังส่ง…";pr.then(function(){if(!--pending){$("vSave").textContent="✔ บันทึกแล้ว";dirty=false;}},function(e){pending--;$("vSave").textContent="⚠ บันทึกไม่สำเร็จ: "+(e.code||e.message);});}
+function autoSave(){var v=vctx;if(!v||v.demo||!window.FB)return;
+ shots.forEach(function(s){var g=sig(s),old=sigs[s.t];if(old===g)return;sigs[s.t]=g;var o=JSON.parse(old),ids=v.ids[s.t];
+  if(o[1]!==s.note||o[2]!==(s.pipe||""))track(FB.saveText(v.round,v.id,s.t,s.note,s.pipe||""));
+  s.imgs.forEach(function(u){if(!ids[u]){ids[u]=FB.newId(v.round);track(FB.addPhoto(v.round,ids[u],v.id,s.t,u));}});
+  Object.keys(ids).forEach(function(u){if(s.imgs.indexOf(u)<0){track(FB.delPhoto(v.round,ids[u]));delete ids[u];}});});}
 var drawReport=render;render=function(){drawReport();autoSave();};
 document.addEventListener("input",function(){setTimeout(autoSave,0);});
 $("uList").addEventListener("click",function(e){var b=e.target.closest("[data-u],[data-ed]");if(!b)return;
@@ -666,8 +669,9 @@ $("xAll").onclick=function(){if(loginMode==="demo"){$("nMsg").textContent="DEMO 
  runXlsx(this,function(){return readSteps(base()+"|").then(function(rows){var by={};rows.forEach(function(r){var a=r.k.split("|");(by[a[0]]=by[a[0]]||{})[a.slice(1).join("|")]=r.v;});
   var sheets=units.map(function(u){var got=by[u.id]||{};return {name:u.name,meta:["Project: "+siteName+" | "+phase+" | "+interval,"Product: VESDA - "+u.name],steps:vesdaShots().map(function(s){var v=got[s.t]||{};return {t:s.t,note:v.note||"",pipe:v.pipe||"",imgs:v.imgs||[]};})};});
   return [sheets,siteName+" "+phase+" "+interval+" VESDA"];});});};
-function goName(){need("unitName","nMsg",function(v){if(renameId)findUnit(renameId).name=v;else units.push({id:Date.now(),name:v});saveUnits();
- var keep=units;showUnits();if(loginMode==="demo"){units=keep;drawUnits({});}});}
+function goName(){need("unitName","nMsg",function(v){var id=renameId||Date.now();
+ if(loginMode==="demo"){if(renameId)findUnit(id).name=v;else units.push({id:id,name:v});renameId=null;$("unitName").value="";drawUnits({});return;}
+ fb().then(function(F){F.setUnit(siteName+"|"+phase,id,v).catch(function(e){$("nMsg").textContent="บันทึกชื่อไม่ได้: "+(e.code||e.message);});showUnits();}).catch(function(e){$("nMsg").textContent=e.message;});});}
 $("vBack").onclick=showUnits;
 $("vNext").onclick=function(){var i=units.map(function(u){return u.id;}).indexOf(vctx.id);if(units[i+1])openUnit(units[i+1]);else showUnits();};
 [["sName","sNext",goSite],["unitName","nNext",goName]].forEach(function(a){$(a[1]).onclick=a[2];$(a[0]).onkeydown=function(e){if(e.key==="Enter")a[2]();};});
@@ -800,6 +804,29 @@ window.exportXlsx=async function(sheets,file){
  var blob=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.replace(/[\\\/:*?"<>|]/g,"-")+".xlsx";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},60000);};
 })();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,getDoc,getDocs,setDoc,deleteDoc,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyDH8bFZ505cfp1JwoJl0wXqRKXB1sDYHxE",authDomain:"pm-app-bc426.firebaseapp.com",projectId:"pm-app-bc426",storageBucket:"pm-app-bc426.firebasestorage.app",messagingSenderId:"902822591419",appId:"1:902822591419:web:508cd61694671fe5e4629e"});
+const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+const E=encodeURIComponent,R=(r,c)=>collection(db,"rounds",E(r),c),who=()=>(document.getElementById("hCode").value||"").trim();
+// keep each photo under Firestore's 1 MiB document limit
+async function fit(u){let w=1280;while(u.length>500000&&w>300){const i=new Image();i.src=u;await i.decode();const c=document.createElement("canvas"),k=Math.min(1,w/Math.max(i.width,i.height));c.width=i.width*k;c.height=i.height*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);u=c.toDataURL("image/jpeg",.7);w*=.8;}return u;}
+window.FB={
+ async read(round,unit){const f=c=>unit?query(R(round,c),where("u","==",+unit)):R(round,c);
+  const [ph,tx]=await Promise.all([getDocs(f("photos")),getDocs(f("steps"))]),m={};
+  const get=d=>{const k=(unit?"":d.u+"|")+d.s;return m[k]||(m[k]={imgs:[],ids:{},note:"",pipe:""});};
+  ph.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at).forEach(d=>{const v=get(d);v.imgs.push(d.img);v.ids[d.img]=d.id;});
+  tx.forEach(x=>{const d=x.data(),v=get(d);v.note=d.note;v.pipe=d.pipe;});
+  return Object.entries(m).map(([k,v])=>({k,v}));},
+ newId:round=>doc(R(round,"photos")).id,
+ async addPhoto(round,id,u,s,img){return setDoc(doc(R(round,"photos"),id),{u,s,img:await fit(img),by:who(),at:Date.now()});},
+ delPhoto:(round,id)=>deleteDoc(doc(R(round,"photos"),id)),
+ saveText:(round,u,s,note,pipe)=>setDoc(doc(R(round,"steps"),u+"_"+E(s)),{u,s,note,pipe,by:who(),at:Date.now()}),
+ async getUnits(k){const d=await getDoc(doc(db,"units",E(k)));return d.exists()?d.data().names:{};},
+ setUnit:(k,id,name)=>setDoc(doc(db,"units",E(k)),{names:{[id]:name}},{merge:true})
+};
 </script>
 </body>
 </html>
