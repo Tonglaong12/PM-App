@@ -304,7 +304,7 @@ $("list").addEventListener("click",function(e){
  var i=+el.dataset.i,a=el.dataset.act;target=i;
  if(a==="cam")$("fileCam").click();
  if(a==="view")vopen(shots[i].imgs[+el.dataset.k]);
- if(a==="imgdel"){shots[i].imgs.splice(+el.dataset.k,1);dirty=true;render();}
+ if(a==="imgdel"){var sh=shots[i],img=sh.imgs[+el.dataset.k];ask("ลบรูปนี้ใช่ไหม ลบแล้วกู้คืนไม่ได้",function(){var k=sh.imgs.indexOf(img);if(k>=0){sh.imgs.splice(k,1);dirty=true;render();}});}
  if(a==="del"){if(armDel===i){armDel=null;shots.splice(i,1);render();}else{armDel=i;render();setTimeout(function(){if(armDel===i){armDel=null;render();}},4000);}}
 });
 $("list").addEventListener("change",function(e){
@@ -411,7 +411,7 @@ async function buildTextPdf(PDFLib,fontkit,d){
  var title="Preventive Maintenance Report",ts=40,tw=fB.widthOfTextAtSize(title,ts),maxW=2*(W/2-(M+(li?lh*li.width/li.height:0)+10));
  if(tw>maxW){ts=ts*maxW/tw;tw=maxW;}
  txt(title,(W-tw)/2,26+(40-ts)/2,ts,fB,red);page.drawRectangle({x:0,y:H-81,width:W,height:3,color:red});
- var cur=96,cardH=230,pw=250,ph=187.5;
+ var cur=96,cardH=230,pw=CW-20,ph=187.5;
  for(var i=0;i<d.shots.length;i++){
   var s=d.shots[i];
   if(cur+cardH>H-M){page=pdf.addPage([W,H]);cur=M;}
@@ -422,10 +422,6 @@ async function buildTextPdf(PDFLib,fontkit,d){
   if(s.img){var im=await pdf.embedJpg(s.img),k=Math.min(pw/im.width,ph/im.height),iw=im.width*k,ih=im.height*k;
    page.drawImage(im,{x:px+(pw-iw)/2,y:H-pt-ph+(ph-ih)/2,width:iw,height:ih});}
   else{var m="\u0e44\u0e21\u0e48\u0e21\u0e35\u0e23\u0e39\u0e1b";txt(m,px+(pw-fR.widthOfTextAtSize(m,15))/2,pt+ph/2-7,15,fR,rgb(.4,.4,.4));}
-  var nx=px+pw+12,nw=W-M-10-nx;
-  txt("\u0e2b\u0e21\u0e32\u0e22\u0e40\u0e2b\u0e15\u0e38",nx,pt,13,fB,red);
-  var ns=13,nt;for(;;){nt=wrap(s.note||"",fR,ns,nw-14);if(nt.split("\n").length*ns*1.45<=ph-24||ns<=7)break;ns-=0.5;}
-  field("note"+i,nt,nx,pt+16,nw,ph-16,fR,ns,{multi:true});
   cur+=cardH+8;
  }
  return pdf.save();
@@ -462,7 +458,7 @@ async function makePdfImg(){
  info.forEach(function(r,k){var ix=M+24+(k%2)*(cell+24),iy=cy+24+Math.floor(k/2)*110;
   x.fillStyle=TX;x.font="bold 24px "+F;x.fillText(r[0],ix,iy);
   rr(ix,iy+34,cell,52,10,BG,BD);x.fillStyle=TX;x.font="28px "+F;x.fillText(r[1],ix+14,iy+44,cell-28);});
- var y=cy+250+30,cardH=504,gap=24,ph=420,pw=560;
+ var y=cy+250+30,cardH=504,gap=24,ph=420,pw=cwid-40;
  for(var i=0,cards=photoCards();i<cards.length;i++){
   var s=cards[i];
   if(y+cardH>H-M){newPage();y=M;}
@@ -470,14 +466,8 @@ async function makePdfImg(){
   x.fillStyle=TX;x.font="bold 32px "+F;x.textAlign="left";x.fillText(s.t,M+20,y+18,cwid-40);
   var px=M+20,py=y+64;
   var im=s.img?await loadImg(s.img):null;
-  if(im){var r=im.width/im.height,t=pw/ph,sx,sy,sw,sh;if(r>t){sh=im.height;sw=sh*t;sx=(im.width-sw)/2;sy=0;}else{sw=im.width;sh=sw/t;sx=0;sy=(im.height-sh)/2;}x.drawImage(im,sx,sy,sw,sh,px,py,pw,ph);}
+  if(im){var q=Math.min(pw/im.width,ph/im.height);x.drawImage(im,px+(pw-im.width*q)/2,py+(ph-im.height*q)/2,im.width*q,im.height*q);}
   else{x.fillStyle="#eeeeee";x.fillRect(px,py,pw,ph);x.fillStyle=MUT;x.font="28px "+F;x.textAlign="center";x.fillText("\u0e44\u0e21\u0e48\u0e21\u0e35\u0e23\u0e39\u0e1b",px+pw/2,py+ph/2-16);x.textAlign="left";}
-  var nx=px+pw+24,nw=cwid-20-(pw+24)-20;
-  rr(nx,py,nw,ph,12,BG,BD);
-  x.fillStyle=RED;x.font="bold 26px "+F;x.fillText("\u0e2b\u0e21\u0e32\u0e22\u0e40\u0e2b\u0e15\u0e38",nx+18,py+16);
-  x.font="28px "+F;
-  if(s.note){x.fillStyle=TX;wrap(s.note,nw-36,8).forEach(function(l,k){x.fillText(l,nx+18,py+64+k*44,nw-36);});}
-  else{x.fillStyle=MUT;x.fillText("-",nx+18,py+64);}
   y+=cardH+gap;
  }
  var jp=[];
@@ -670,6 +660,14 @@ $("xAll").onclick=function(){if(loginMode==="demo"){$("nMsg").textContent="DEMO 
  runXlsx(this,function(){return readSteps(base()+"|").then(function(rows){var by={};rows.forEach(function(r){var a=r.k.split("|");(by[a[0]]=by[a[0]]||{})[a.slice(1).join("|")]=r.v;});
   var sheets=units.map(function(u){var got=by[u.id]||{};return {name:u.name,meta:["Project: "+siteName+" | "+phase+" | "+interval,"Product: VESDA - "+u.name],steps:vesdaShots().map(function(s){var v=got[s.t]||{};return {t:s.t,note:v.note||"",pipe:v.pipe||"",imgs:v.imgs||[]};})};});
   return [sheets,siteName+" "+phase+" "+interval+" VESDA"];});});};
+function ask(msg,yes){var o=document.createElement("div");o.style.cssText="position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px";
+ o.innerHTML='<div class="box" style="max-width:360px;width:100%;text-align:center"><p style="font-size:17px;margin:4px 0 14px">'+esc(msg)+'</p><div style="display:flex;gap:10px;justify-content:center"><button class="sm" data-n>ยกเลิก</button><button class="pri" data-y>ลบ</button></div></div>';
+ o.onclick=function(e){if(e.target.closest("[data-y]")){o.remove();yes();}else if(e.target===o||e.target.closest("[data-n]"))o.remove();};document.body.appendChild(o);}
+$("uList").insertAdjacentHTML("afterend",'<button class="sm" id="xClear" style="margin-top:14px;color:var(--warn);position:relative">🗑 ลบรูปทั้งรอบ</button>');
+$("xClear").onclick=function(){if(loginMode==="demo"){$("nMsg").textContent="DEMO ไม่มีรูปที่บันทึกไว้";return;}
+ var round=base(),btn=this;ask("ลบรูปทุกเครื่องของ "+siteName+" · "+phase+" · "+interval+" ใช่ไหม ควรออก PDF หรือ Excel และเปิดตรวจไฟล์ก่อน ลบแล้วกู้คืนไม่ได้",function(){
+  btn.disabled=true;$("nMsg").textContent="กำลังลบ…";fb().then(function(F){return F.clearRound(round);}).then(function(n){showUnits();$("nMsg").textContent="ลบแล้ว "+n+" รูป";})
+  .catch(function(e){$("nMsg").textContent="ลบไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่: "+(e.code||e.message);}).then(function(){btn.disabled=false;});});};
 function goName(){need("unitName","nMsg",function(v){var id=renameId||Date.now();
  if(loginMode==="demo"){if(renameId)findUnit(id).name=v;else units.push({id:id,name:v});renameId=null;$("unitName").value="";drawUnits({});return;}
  fb().then(function(F){F.setUnit(siteName+"|"+phase,id,v).catch(function(e){$("nMsg").textContent="บันทึกชื่อไม่ได้: "+(e.code||e.message);});showUnits();}).catch(function(e){$("nMsg").textContent=e.message;});});}
@@ -798,28 +796,35 @@ render();
 (function(){
 function el(id){return document.getElementById(id);}
 function loadLib(){return window.ExcelJS?Promise.resolve():new Promise(function(ok,no){var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";s.onload=ok;s.onerror=function(){s.remove();no(new Error("โหลดตัวสร้าง Excel ไม่ได้ ตรวจอินเทอร์เน็ต"));};document.head.appendChild(s);});}
-function size(u){return new Promise(function(ok,no){var i=new Image();i.onload=function(){var r=Math.min(230/i.width,230/i.height);ok({width:i.width*r,height:i.height*r});};i.onerror=function(){no(new Error("อ่านรูปไม่ได้"));};i.src=u;});}
+function size(u){return new Promise(function(ok,no){var i=new Image();i.onload=function(){var r=Math.min(500/i.width,300/i.height);ok({width:i.width*r,height:i.height*r});};i.onerror=function(){no(new Error("อ่านรูปไม่ได้"));};i.src=u;});}
 function anchor(c,r,z){var E=9525,m=6*E;return {tl:{nativeCol:c,nativeColOff:m,nativeRow:r,nativeRowOff:m},br:{nativeCol:c,nativeColOff:m+Math.round(z.width*E),nativeRow:r,nativeRowOff:m+Math.round(z.height*E)},editAs:"oneCell"};}
 window.exportXlsx=async function(sheets,file){
  await loadLib();var wb=new ExcelJS.Workbook(),used={};
  for(var n=0;n<sheets.length;n++){var d=sheets[n],base=d.name.replace(/[\[\]:*?\/\\']/g,"-").slice(0,26)||"Report",name=base,k=2;
   while(used[name.toLowerCase()])name=base+" ("+(k++)+")";used[name.toLowerCase()]=1;
   var ws=wb.addWorksheet(name,{pageSetup:{paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  ws.columns=[{width:34},{width:34},{width:34}];
-  var line=function(text,bold){var r=ws.addRow([text]);ws.mergeCells(r.number,1,r.number,3);r.getCell(1).font={bold:bold,size:bold?13:11};r.getCell(1).alignment={wrapText:true,vertical:"top"};return r;};
-  line("Preventive Maintenance Report",true);d.meta.forEach(function(m){line(m);});
-  for(var i=0;i<d.steps.length;i++){var s=d.steps[i];if(/^Alarm - Pipe [234]$/.test(s.t)&&!s.imgs.length&&!s.note)continue;ws.addRow([]);line(({"Normal":1,"Disable/Isolate":3,"Flush line and cleaning":4}[s.t]||(/^Alarm -/.test(s.t)?2:/^Battery -/.test(s.t)?5:i+1))+". "+s.t+(s.pipe?" - Pipe No. "+s.pipe:""),true);
-   if(s.note)line("หมายเหตุ: "+s.note);if(!s.imgs.length)line("(ไม่มีรูป)");
-   for(var j=0;j<s.imgs.length;j+=3){var row=ws.addRow([]);row.height=184;
-    for(var c=0;c<3&&j+c<s.imgs.length;c++){var u=s.imgs[j+c];ws.addImage(wb.addImage({base64:u,extension:/^data:image\/png/.test(u)?"png":"jpeg"}),anchor(c,row.number-1,await size(u)));}}
-  }}
+  ws.columns=[{width:100}];
+  var side={style:"medium",color:{argb:"FF000000"}};
+  var line=function(text,font){var r=ws.addRow([text]);r.getCell(1).font=font||{size:11};return r;};
+  line("Preventive Maintenance Report",{bold:true,size:16,color:{argb:"FFC62828"}});d.meta.forEach(function(m){line(m);});
+  for(var i=0;i<d.steps.length;i++){var s=d.steps[i];if(/^Alarm - Pipe [234]$/.test(s.t)&&!s.imgs.length&&!s.note)continue;
+   var no={"Normal":1,"Disable/Isolate":3,"Flush line and cleaning":4}[s.t]||(/^Alarm -/.test(s.t)?2:/^Battery -/.test(s.t)?5:i+1);
+   var list=s.imgs.length?s.imgs:[null];
+   for(var j=0;j<list.length;j++){ws.addRow([]);
+    var head=line(no+". "+s.t+(s.pipe?" - Pipe No. "+s.pipe:"")+(list.length>1?" ("+(j+1)+"/"+list.length+")":""),{bold:true,size:13});
+    head.height=24;head.getCell(1).border={top:side,left:side,right:side};head.getCell(1).alignment={vertical:"middle",indent:1};
+    var u=list[j],z=u?await size(u):null,row=ws.addRow([u?"":"ไม่มีรูป"]),cell=row.getCell(1);
+    row.height=u?Math.round((z.height+20)*.75):90;cell.border={bottom:side,left:side,right:side};cell.alignment={horizontal:"center",vertical:"middle"};
+    if(u){var E=9525,x=Math.round((705-z.width)/2*E),y=10*E,r=row.number-1;
+     ws.addImage(wb.addImage({base64:u,extension:/^data:image\/png/.test(u)?"png":"jpeg"}),{tl:{nativeCol:0,nativeColOff:x,nativeRow:r,nativeRowOff:y},br:{nativeCol:0,nativeColOff:x+Math.round(z.width*E),nativeRow:r,nativeRowOff:y+Math.round(z.height*E)},editAs:"oneCell"});}
+   }}}
  var blob=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.replace(/[\\\/:*?"<>|]/g,"-")+".xlsx";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},60000);};
 })();
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,getDoc,getDocs,setDoc,deleteDoc,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,getDoc,getDocs,getDocsFromServer,setDoc,deleteDoc,query,where} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyDH8bFZ505cfp1JwoJl0wXqRKXB1sDYHxE",authDomain:"pm-app-bc426.firebaseapp.com",projectId:"pm-app-bc426",storageBucket:"pm-app-bc426.firebasestorage.app",messagingSenderId:"902822591419",appId:"1:902822591419:web:508cd61694671fe5e4629e"});
 const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 const E=encodeURIComponent,R=(r,c)=>collection(db,"rounds",E(r),c),who=()=>(document.getElementById("hCode").value||"").trim();
@@ -832,6 +837,7 @@ window.FB={
   ph.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.at-b.at).forEach(d=>{const v=get(d);v.imgs.push(d.img);v.ids[d.img]=d.id;});
   tx.forEach(x=>{const d=x.data(),v=get(d);v.note=d.note;v.pipe=d.pipe;});
   return Object.entries(m).map(([k,v])=>({k,v}));},
+ async clearRound(round){const all=await getDocsFromServer(R(round,"photos"));await Promise.all(all.docs.map(d=>deleteDoc(d.ref)));return all.size;},
  newId:round=>doc(R(round,"photos")).id,
  async addPhoto(round,id,u,s,img){return setDoc(doc(R(round,"photos"),id),{u,s,img:await fit(img),by:who(),at:Date.now()});},
  delPhoto:(round,id)=>deleteDoc(doc(R(round,"photos"),id)),
